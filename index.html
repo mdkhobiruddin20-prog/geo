@@ -355,7 +355,7 @@
         let tDate = document.getElementById('toDate').value;
         let url = SCRIPT_API_URL + "?action=getDashboardData&fromDate=" + encodeURIComponent(fDate) + "&toDate=" + encodeURIComponent(tDate);
 
-        fetch(url)
+        fetch(url, { redirect: "follow" })
             .then(function(response) { return response.json(); })
             .then(function(res) {
                 currentRecords = res.records || new Array();
@@ -367,7 +367,6 @@
                 document.getElementById('statusText').innerText = "Connection Error: " + err.message;
             });
     }
-
     function updateWalletDropdown(records) {
         let wSelect = document.getElementById('walletFilter');
         let currentVal = wSelect.value;
@@ -449,7 +448,7 @@
         document.getElementById('statusText').innerText = "Status: Generating Excel file...";
         let url = SCRIPT_API_URL + "?action=generateExcelFile&fromDate=" + encodeURIComponent(fDate) + "&toDate=" + encodeURIComponent(tDate) + "&walletFilter=" + encodeURIComponent(wFilter);
 
-        fetch(url)
+        fetch(url, { redirect: "follow" })
             .then(function(response) { return response.json(); })
             .then(function(res) {
                 let byteCharacters = atob(res.base64);
@@ -472,8 +471,9 @@
             })
             .catch(function(err) {
                 document.getElementById('statusText').innerText = "Download Error: " + err.message;
-});
-}    // ROUTE PLAN TAB & UPLOAD MODAL LOGIC
+            });
+    }
+
     let routePlanAgents = new Array();
     let routeDsoPaths = {};
     let selectedExcelFile = null;
@@ -501,7 +501,6 @@
             document.getElementById('fileNameLabel').innerText = "📄 " + selectedExcelFile.name;
         }
     }
-
     function processExcelUpload() {
         if (!selectedExcelFile) {
             alert("Please select an Excel file first!");
@@ -515,6 +514,7 @@
             let base64Str = e.target.result.split(",").pop();
             fetch(SCRIPT_API_URL, {
                 method: "POST",
+                redirect: "follow",
                 body: JSON.stringify({
                     action: "uploadRouteExcel",
                     base64Data: base64Str,
@@ -560,7 +560,7 @@
 
     function loadRoutePlanData() {
         document.getElementById('routeStatusText').innerText = "Route Status: Loading route plan & checking DSO visits...";
-        fetch(SCRIPT_API_URL + "?action=getRoutePlanReport")
+        fetch(SCRIPT_API_URL + "?action=getRoutePlanReport", { redirect: "follow" })
             .then(function(response) { return response.json(); })
             .then(function(res) {
                 routePlanAgents = res.agents || new Array();
