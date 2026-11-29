@@ -597,6 +597,17 @@
             });
     }
 
+    let pinningAgentWallet = null;
+    let pinningAgentShop = "";
+
+    function startPinSet(agentWallet, shopName) {
+        pinningAgentWallet = agentWallet;
+        pinningAgentShop = shopName;
+        document.getElementById('routeStatusText').innerHTML = 
+            `<span style="color:#dc2626; font-weight:800;">🎯 PIN MODE ACTIVE: Click anywhere on the map below to set exact location for "${shopName}" (${agentWallet})</span>`;
+        document.getElementById('routeMap').style.cursor = "crosshair";
+    }
+
     function renderRouteTab() {
         let selectedDso = document.getElementById('routeDsoFilter').value;
         let tbody = document.getElementById('routeTableBody');
@@ -606,7 +617,9 @@
             return (selectedDso === "ALL") || (a.raWallet === selectedDso);
         });
 
-        document.getElementById('routeAgentCount').innerText = filtered.length + " Agents";
+        let visitedCount = filtered.filter(function(a) { return a.visitStatus.indexOf("Visited") !== -1; }).length;
+        document.getElementById('routeAgentCount').innerText = 
+            "Total: " + filtered.length + " | ✅ Visited: " + visitedCount + " | ⏳ Pending: " + (filtered.length - visitedCount);
 
         if (!routeMapInstance) {
             routeMapInstance = L.map('routeMap').setView(new Array(23.6458, 90.5985), 13);
@@ -615,6 +628,35 @@
                 attribution: '© OpenStreetMap'
             }).addTo(routeMapInstance);
             routeMapLayers = L.layerGroup().addTo(routeMapInstance);
+
+            // ম্যাপে ক্লিক করলে পিন আপডেট করার ইভেন্ট
+            routeMapInstance.on('click', function(e) {
+                if (pinningAgentWallet) {
+                    let targetW = pinningAgentWallet;
+                    let targetS = pinningAgentShop;
+                    pinningAgentWallet = null;
+                    document.getElementById('routeMap').style.cursor = "";
+                    
+                    if (confirm("Save this exact location for " + targetS + " (" + targetW + ")?")) {
+                        document.getElementById('routeStatusText').innerText = "⏳ Saving exact pin to Google Sheet...";
+                        fetch(SCRIPT_API_URL, {
+                            method: "POST",
+                            redirect: "follow",
+                            body: JSON.stringify({
+                                action: "updateAgentPin",
+                                agentWallet: targetW,
+                                lat: e.latlng.lat,
+                                lng: e.latlng.lng
+                            })
+                        })
+                        .then(function(r) { return r.json(); })
+                        .then(function(res) {
+                            alert("✅ Exact shop location saved!");
+                            loadRoutePlanData();
+                        });
+                    }
+                }
+            });
         }
 
         setTimeout(function() { routeMapInstance.invalidateSize(); }, 200);
@@ -626,19 +668,22 @@
         }
 
         let bounds = new Array();
+        let rowsHtml = new Array();
 
         filtered.forEach(function(ag) {
             let statusColor = ag.visitStatus.indexOf("Visited") !== -1 ? "#166534" : "#92400e";
-            let tr = `<tr style="cursor:pointer;" onclick="zoomToRouteAgent(${ag.lat}, ${ag.lng}, '${ag.shopName}', '${ag.agentWallet}')">
+            rowsHtml.push(`<tr style="cursor:pointer;" onclick="zoomToRouteAgent(${ag.lat}, ${ag.lng}, '${ag.shopName}', '${ag.agentWallet}')">
                 <td><strong>${ag.raWallet}</strong></td>
                 <td>${ag.agentWallet}</td>
                 <td><strong>${ag.shopName}</strong></td>
                 <td>${ag.agentName}</td>
                 <td style="white-space:normal; min-width:180px;">${ag.address}</td>
                 <td>${ag.union}, ${ag.thana}</td>
-                <td style="font-weight:700; color:${statusColor};">${ag.visitStatus}</td>
-            </tr>`;
-            tbody.innerHTML += tr;
+                <td>
+                    <span style="font-weight:700; color:${statusColor};">${ag.visitStatus}</span>
+                    <button onclick="event.stopPropagation(); startPinSet('${ag.agentWallet}', '${ag.shopName}')" style="margin-left:8px; padding:2px 7px; font-size:10px; background:#2563eb;">📍 Set Pin</button>
+                </td>
+            </tr>`);
 
             let shopIcon = L.divIcon({
                 className: 'custom-agent-pin',
@@ -655,6 +700,8 @@
             routeMapLayers.addLayer(marker);
             bounds.push(new Array(ag.lat, ag.lng));
         });
+
+        tbody.innerHTML = rowsHtml.join("");
 
         if (selectedDso !== "ALL" && routeDsoPaths[selectedDso] && routeDsoPaths[selectedDso].length > 1) {
             let livePath = L.polyline(routeDsoPaths[selectedDso], { color: '#2563eb', weight: 5, opacity: 0.9 });
