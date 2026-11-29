@@ -381,11 +381,12 @@
         });
     }
 
+    let lastMapCoords = "";
+
     function renderView() {
         let filter = document.getElementById('walletFilter').value;
         let searchQuery = document.getElementById('searchInput').value.toLowerCase().trim();
         let tbody = document.getElementById('tableBody');
-        tbody.innerHTML = "";
 
         filteredRecords = currentRecords.filter(function(r) {
             let matchWallet = (filter === "ALL") || (String(r.wallet) === filter);
@@ -406,9 +407,14 @@
             return;
         }
 
-        filteredRecords.forEach(function(row) {
+        // পিসি হ্যাং রোধে সর্বশেষ ২০০টি রেকর্ড উল্টো ক্রমে (নতুনগুলো উপরে) দেখানো
+        let displayList = filteredRecords.slice(-200).reverse();
+        let rowsHtml = new Array();
+
+        for (let i = 0; i < displayList.length; i++) {
+            let row = displayList[i];
             let badgeClass = row.status === "Active" ? "badge-stay" : "badge-move";
-            let tr = `<tr style="cursor:pointer;" onclick="focusMap('map', ${row.lat}, ${row.lng})">
+            rowsHtml.push(`<tr style="cursor:pointer;" onclick="focusMap('map', ${row.lat}, ${row.lng})">
                 <td>${row.region}</td>
                 <td>${row.area}</td>
                 <td>${row.distributor}</td>
@@ -421,15 +427,21 @@
                 <td><strong>${row.duration}</strong></td>
                 <td>${row.distance}</td>
                 <td><span class="${badgeClass}">${row.status}</span></td>
-            </tr>`;
-            tbody.innerHTML += tr;
-        });
+            </tr>`);
+        }
 
-        let lastRow = filteredRecords.slice(-1).pop();
-        focusMap('map', lastRow.lat, lastRow.lng);
+        // একবারে পুরো টেবিল রেন্ডার (RAM সাশ্রয়ী)
+        tbody.innerHTML = rowsHtml.join("");
+
+        let latestRow = displayList[0];
+        focusMap('map', latestRow.lat, latestRow.lng);
     }
 
     function focusMap(containerId, lat, lng) {
+        let coordKey = containerId + "_" + lat + "_" + lng;
+        if (lastMapCoords === coordKey) return;
+        lastMapCoords = coordKey;
+
         let mapBox = document.getElementById(containerId);
         let d = 0.008;
         let bbox = (lng - d) + "," + (lat - d) + "," + (lng + d) + "," + (lat + d);
@@ -438,6 +450,7 @@
         let mapUrl = "https:" + slash + slash + "www" + dot + "openstreetmap" + dot + "org" + slash + "export" + slash + "embed" + dot + "html?bbox=" + bbox + "&layer=mapnik&marker=" + lat + "," + lng;
         mapBox.innerHTML = '<iframe width="100%" height="100%" frameborder="0" style="border:0; border-radius:9px;" src="' + mapUrl + '"></iframe>';
     }
+
 
     function downloadExcel() {
         let fDate = document.getElementById('fromDate').value || "Start";
