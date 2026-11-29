@@ -613,7 +613,6 @@
     function renderRouteTab() {
         let selectedDso = document.getElementById('routeDsoFilter').value;
         let tbody = document.getElementById('routeTableBody');
-        tbody.innerHTML = "";
 
         let filtered = routePlanAgents.filter(function(a) {
             return (selectedDso === "ALL") || (a.raWallet === selectedDso);
@@ -623,6 +622,38 @@
         document.getElementById('routeAgentCount').innerText = 
             "Total: " + filtered.length + " | ✅ Visited: " + visitedCount + " | ⏳ Pending: " + (filtered.length - visitedCount);
 
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">No agent points found. Please upload Route Plan Excel.</td></tr>';
+            return;
+        }
+
+        // ১. প্রথমেই নিচের এজেন্ট লিস্ট টেবিল রেন্ডার করা (যাতে ম্যাপের জন্য লিস্ট আটকে না থাকে)
+        let rowsHtml = new Array();
+        filtered.forEach(function(ag) {
+            let statusColor = ag.visitStatus.indexOf("Visited") !== -1 ? "#166534" : "#92400e";
+            rowsHtml.push(`<tr style="cursor:pointer;" onclick="zoomToRouteAgent(${ag.lat}, ${ag.lng}, '${ag.shopName}', '${ag.agentWallet}')">
+                <td><strong>${ag.raWallet}</strong></td>
+                <td>${ag.agentWallet}</td>
+                <td><strong>${ag.shopName}</strong></td>
+                <td>${ag.agentName}</td>
+                <td style="white-space:normal; min-width:180px;">${ag.address}</td>
+                <td>${ag.union}, ${ag.thana}</td>
+                <td>
+                    <span style="font-weight:700; color:${statusColor};">${ag.visitStatus}</span>
+                    <button onclick="event.stopPropagation(); startPinSet('${ag.agentWallet}', '${ag.shopName}')" style="margin-left:8px; padding:2px 7px; font-size:10px; background:#2563eb;">📍 Set Pin</button>
+                </td>
+            </tr>`);
+        });
+        tbody.innerHTML = rowsHtml.join("");
+
+        // ২. যদি Leaflet (L) লোড না হয়ে থাকে তবে ব্যাকআপ ম্যাপ দেখানো (কোনো এরর ছাড়াই)
+        if (typeof L === "undefined") {
+            let firstAg = filtered;
+            focusMap('routeMap', firstAg.lat, firstAg.lng);
+            return;
+        }
+
+        // ৩. Leaflet ম্যাপে লাল এজেন্ট পিন ও নীল রুট লাইন আঁকা
         if (!routeMapInstance) {
             routeMapInstance = L.map('routeMap').setView(new Array(23.6458, 90.5985), 13);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -631,7 +662,6 @@
             }).addTo(routeMapInstance);
             routeMapLayers = L.layerGroup().addTo(routeMapInstance);
 
-            // ম্যাপে ক্লিক করলে পিন আপডেট করার ইভেন্ট
             routeMapInstance.on('click', function(e) {
                 if (pinningAgentWallet) {
                     let targetW = pinningAgentWallet;
@@ -664,29 +694,8 @@
         setTimeout(function() { routeMapInstance.invalidateSize(); }, 200);
         routeMapLayers.clearLayers();
 
-        if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">No agent points found. Please upload Route Plan Excel.</td></tr>';
-            return;
-        }
-
         let bounds = new Array();
-        let rowsHtml = new Array();
-
         filtered.forEach(function(ag) {
-            let statusColor = ag.visitStatus.indexOf("Visited") !== -1 ? "#166534" : "#92400e";
-            rowsHtml.push(`<tr style="cursor:pointer;" onclick="zoomToRouteAgent(${ag.lat}, ${ag.lng}, '${ag.shopName}', '${ag.agentWallet}')">
-                <td><strong>${ag.raWallet}</strong></td>
-                <td>${ag.agentWallet}</td>
-                <td><strong>${ag.shopName}</strong></td>
-                <td>${ag.agentName}</td>
-                <td style="white-space:normal; min-width:180px;">${ag.address}</td>
-                <td>${ag.union}, ${ag.thana}</td>
-                <td>
-                    <span style="font-weight:700; color:${statusColor};">${ag.visitStatus}</span>
-                    <button onclick="event.stopPropagation(); startPinSet('${ag.agentWallet}', '${ag.shopName}')" style="margin-left:8px; padding:2px 7px; font-size:10px; background:#2563eb;">📍 Set Pin</button>
-                </td>
-            </tr>`);
-
             let shopIcon = L.divIcon({
                 className: 'custom-agent-pin',
                 html: `<div style="text-align:center;">
@@ -703,8 +712,6 @@
             bounds.push(new Array(ag.lat, ag.lng));
         });
 
-        tbody.innerHTML = rowsHtml.join("");
-
         if (selectedDso !== "ALL" && routeDsoPaths[selectedDso] && routeDsoPaths[selectedDso].length > 1) {
             let livePath = L.polyline(routeDsoPaths[selectedDso], { color: '#2563eb', weight: 5, opacity: 0.9 });
             routeMapLayers.addLayer(livePath);
@@ -718,6 +725,7 @@
             routeMapInstance.fitBounds(bounds, { padding: new Array(40, 40), maxZoom: 15 });
         }
     }
+
 
     function zoomToRouteAgent(lat, lng, shopName, wallet) {
         if (routeMapInstance) {
