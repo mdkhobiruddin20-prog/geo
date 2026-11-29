@@ -273,6 +273,33 @@
     let currentRecords = new Array();
     let filteredRecords = new Array();
 
+    const AUTO_LOGOUT_MINS = 20; // ২০ মিনিট পর অটো লগআউট
+    let logoutTimer = null;
+
+    function startAutoLogoutTimer() {
+        if (logoutTimer) clearTimeout(logoutTimer);
+        let loginTime = parseInt(sessionStorage.getItem("geo_portal_login_time") || "0", 10);
+        if (!loginTime) return;
+
+        let elapsed = Date.now() - loginTime;
+        let maxTime = AUTO_LOGOUT_MINS * 60 * 1000;
+
+        if (elapsed >= maxTime) {
+            forceAutoLogout();
+        } else {
+            logoutTimer = setTimeout(forceAutoLogout, maxTime - elapsed);
+        }
+    }
+
+    function forceAutoLogout() {
+        sessionStorage.removeItem("geo_portal_logged_in");
+        sessionStorage.removeItem("geo_portal_login_time");
+        document.getElementById("geoUser").value = "";
+        document.getElementById("geoPass").value = "";
+        document.getElementById("geoErrorMsg").style.display = "none";
+        document.getElementById("geoLoginOverlay").style.display = "flex";
+    }
+
     function handleGeoLogin() {
         let u = document.getElementById("geoUser").value.trim();
         let p = document.getElementById("geoPass").value.trim();
@@ -280,8 +307,10 @@
 
         if (u === PORTAL_USER && p === PORTAL_PASS) {
             sessionStorage.setItem("geo_portal_logged_in", "true");
+            sessionStorage.setItem("geo_portal_login_time", String(Date.now()));
             errBox.style.display = "none";
             document.getElementById("geoLoginOverlay").style.display = "none";
+            startAutoLogoutTimer();
         } else {
             errBox.style.display = "block";
         }
@@ -289,11 +318,8 @@
 
     function signOut() {
         if (confirm("Are you sure you want to sign out?")) {
-            sessionStorage.removeItem("geo_portal_logged_in");
-            document.getElementById("geoUser").value = "";
-            document.getElementById("geoPass").value = "";
-            document.getElementById("geoErrorMsg").style.display = "none";
-            document.getElementById("geoLoginOverlay").style.display = "flex";
+            if (logoutTimer) clearTimeout(logoutTimer);
+            forceAutoLogout();
         }
     }
 
@@ -743,9 +769,17 @@
     }
 
     window.onload = function() {
-        if (sessionStorage.getItem("geo_portal_logged_in") === "true") {
+        let isLoggedIn = sessionStorage.getItem("geo_portal_logged_in") === "true";
+        let loginTime = parseInt(sessionStorage.getItem("geo_portal_login_time") || "0", 10);
+        let maxTime = AUTO_LOGOUT_MINS * 60 * 1000;
+
+        if (isLoggedIn && loginTime && (Date.now() - loginTime < maxTime)) {
             document.getElementById("geoLoginOverlay").style.display = "none";
+            startAutoLogoutTimer();
+        } else {
+            forceAutoLogout();
         }
+
         loadDhName();
         setTodayDate();
         loadData();
