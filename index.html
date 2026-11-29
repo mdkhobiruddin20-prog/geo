@@ -298,183 +298,7 @@
     </div>
   </div>
 </div>
-<script>
-  // এখানে আপনার অনুমোদিত ইউজারদের লিস্ট ও তাদের আসল Gmail দিন
-<script>
-  // এখানে আপনার Google Apps Script-এর Web App URL-টি বসান (যদি নিচে SCRIPT_API_URL না থাকে)
-  const BACKUP_API_URL = "https://script.google.com/macros/s/AKfycbzWkrD_2oLvqZvzqThQgMY1JwNH1kG0HjUXv66ImXwN-MTFBJtG5oM-cXQMR_sSdfqUmQ/exec";
-
-  function getApiUrl() {
-    if (typeof SCRIPT_API_URL !== "undefined" && SCRIPT_API_URL) {
-      return SCRIPT_API_URL;
-    }
-    return BACKUP_API_URL;
-  }
-
-  // পুরনো forceAutoLogout ফাংশনের এরর বন্ধ করার জন্য
-  window.forceAutoLogout = function() {
-    var overlay = document.getElementById("modernLoginOverlay");
-    if (overlay) overlay.style.display = "flex";
-    var passBox = document.getElementById("loginPass");
-    if (passBox) passBox.value = "";
-  };
-
-  let activeUserEmail = "";
-  let activeUserInput = "";
-  let activePassInput = "";
-
-  (function initModernLogin() {
-    let savedUser = localStorage.getItem("geo_saved_user");
-    if (savedUser && document.getElementById("loginUser")) {
-      document.getElementById("loginUser").value = savedUser;
-    }
-
-    let digits = document.querySelectorAll(".otp-digit");
-    digits.forEach(function(input, idx) {
-      input.addEventListener("input", function() {
-        this.value = this.value.replace(/\D/g, "");
-        if (this.value && idx < digits.length - 1) {
-          digits[idx + 1].focus();
-        }
-      });
-      input.addEventListener("keydown", function(e) {
-        if (e.key === "Backspace" && !this.value && idx > 0) {
-          digits[idx - 1].focus();
-        }
-        if (e.key === "Enter") handleStep2VerifyOtp();
-      });
-      input.addEventListener("paste", function(e) {
-        let pasteData = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
-        if (pasteData.length === 6) {
-          digits.forEach(function(box, i) { box.value = pasteData[i] || ""; });
-          digits.item(5).focus();
-          e.preventDefault();
-        }
-      });
-    });
-  })();
-
-  function togglePasswordVisibility() {
-    let p = document.getElementById("loginPass");
-    p.type = (p.type === "password") ? "text" : "password";
-  }
-
-  function showLoginAlert(msg, type) {
-    let box = document.getElementById("loginAlertBox");
-    box.className = "login-alert " + type;
-    box.innerText = msg;
-    box.style.display = "block";
-    if (type === "error") {
-      let card = document.getElementById("loginCardBox");
-      card.classList.remove("shake-box");
-      void card.offsetWidth;
-      card.classList.add("shake-box");
-    }
-  }
-
-  function handleStep1Login() {
-    let uVal = document.getElementById("loginUser").value.trim();
-    let pVal = document.getElementById("loginPass").value.trim();
-
-    if (!uVal || !pVal) {
-      showLoginAlert("❌ ইউজারনেম এবং পাসওয়ার্ড দিন!", "error");
-      return;
-    }
-
-    if (document.getElementById("rememberUser").checked) {
-      localStorage.setItem("geo_saved_user", uVal);
-    }
-
-    activeUserInput = uVal;
-    activePassInput = pVal;
-    sendDynamicOtpRequest(uVal, pVal);
-  }
-
-  function sendDynamicOtpRequest(u, p) {
-    let btn = document.getElementById("btnSignIn");
-    btn.innerText = "⏳ Checking & Sending OTP...";
-    btn.disabled = true;
-
-    let apiBase = getApiUrl();
-    if (!apiBase || apiBase.indexOf("http") !== 0) {
-      btn.innerText = "Sign In & Send OTP →";
-      btn.disabled = false;
-      showLoginAlert("❌ কোডে SCRIPT_API_URL বসানো হয়নি!", "error");
-      return;
-    }
-
-    let url = apiBase + "?action=sendLoginOtp&user=" + encodeURIComponent(u) + "&pass=" + encodeURIComponent(p);
-    fetch(url, { redirect: "follow" })
-      .then(function(r) { return r.json(); })
-      .then(function(res) {
-        btn.innerText = "Sign In & Send OTP →";
-        btn.disabled = false;
-        if (res.status === "success") {
-          activeUserEmail = res.email;
-          document.getElementById("stepCredentials").style.display = "none";
-          document.getElementById("stepOtpVerify").style.display = "block";
-          document.getElementById("maskedEmailDisplay").innerText = res.maskedEmail || res.email;
-          showLoginAlert("✅ " + res.message, "success");
-          document.querySelectorAll(".otp-digit").item(0).focus();
-        } else {
-          showLoginAlert(res.message, "error");
-        }
-      })
-      .catch(function(err) {
-        btn.innerText = "Sign In & Send OTP →";
-        btn.disabled = false;
-        showLoginAlert("Server Error: " + err.message, "error");
-      });
-  }
-
-  function resendOtpCode() {
-    if (activeUserInput && activePassInput) {
-      sendDynamicOtpRequest(activeUserInput, activePassInput);
-    }
-  }
-
-  function backToStep1() {
-    document.getElementById("stepOtpVerify").style.display = "none";
-    document.getElementById("stepCredentials").style.display = "block";
-    document.getElementById("loginAlertBox").style.display = "none";
-  }
-
-  function handleStep2VerifyOtp() {
-    let digits = document.querySelectorAll(".otp-digit");
-    let code = "";
-    digits.forEach(function(d) { code += d.value; });
-
-    if (code.length < 6) {
-      showLoginAlert("দয়া করে ৬ সংখ্যার সম্পূর্ণ OTP কোডটি দিন।", "error");
-      return;
-    }
-
-    let btn = document.getElementById("btnVerifyOtp");
-    btn.innerText = "⏳ Verifying...";
-    btn.disabled = true;
-
-    let url = getApiUrl() + "?action=verifyLoginOtp&email=" + encodeURIComponent(activeUserEmail) + "&otp=" + encodeURIComponent(code);
-    fetch(url, { redirect: "follow" })
-      .then(function(r) { return r.json(); })
-      .then(function(res) {
-        btn.innerText = "Verify & Enter Portal ✅";
-        btn.disabled = false;
-        if (res.status === "success") {
-          document.getElementById("modernLoginOverlay").style.display = "none";
-          if (typeof loadDashboardData === "function") loadDashboardData();
-        } else {
-          showLoginAlert(res.message, "error");
-        }
-      })
-      .catch(function(err) {
-        btn.innerText = "Verify & Enter Portal ✅";
-        btn.disabled = false;
-        showLoginAlert("Verification Error: " + err.message, "error");
-      });
-  }
-</script>
-
-<!-- Header -->
+    <!-- Header -->
 <div class="header">
     <div>
         <div class="dh-title" id="dhTitle">🏢 JAMAL AND COMPANY</div>
@@ -1249,6 +1073,179 @@ function loadRoutePlanData() {
         }
     }
 
+</script>
+    <script>
+  // এখানে আপনার Google Apps Script-এর Web App URL-টি বসান (যদি নিচে SCRIPT_API_URL না থাকে)
+  const BACKUP_API_URL = "https://script.google.com/macros/s/AKfycbzWkrD_2oLvqZvzqThQgMY1JwNH1kG0HjUXv66ImXwN-MTFBJtG5oM-cXQMR_sSdfqUmQ/exec";
+
+  function getApiUrl() {
+    if (typeof SCRIPT_API_URL !== "undefined" && SCRIPT_API_URL) {
+      return SCRIPT_API_URL;
+    }
+    return BACKUP_API_URL;
+  }
+
+  // পুরনো forceAutoLogout ফাংশনের এরর বন্ধ করার জন্য
+  window.forceAutoLogout = function() {
+    var overlay = document.getElementById("modernLoginOverlay");
+    if (overlay) overlay.style.display = "flex";
+    var passBox = document.getElementById("loginPass");
+    if (passBox) passBox.value = "";
+  };
+
+  let activeUserEmail = "";
+  let activeUserInput = "";
+  let activePassInput = "";
+
+  (function initModernLogin() {
+    let savedUser = localStorage.getItem("geo_saved_user");
+    if (savedUser && document.getElementById("loginUser")) {
+      document.getElementById("loginUser").value = savedUser;
+    }
+
+    let digits = document.querySelectorAll(".otp-digit");
+    digits.forEach(function(input, idx) {
+      input.addEventListener("input", function() {
+        this.value = this.value.replace(/\D/g, "");
+        if (this.value && idx < digits.length - 1) {
+          digits[idx + 1].focus();
+        }
+      });
+      input.addEventListener("keydown", function(e) {
+        if (e.key === "Backspace" && !this.value && idx > 0) {
+          digits[idx - 1].focus();
+        }
+        if (e.key === "Enter") handleStep2VerifyOtp();
+      });
+      input.addEventListener("paste", function(e) {
+        let pasteData = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
+        if (pasteData.length === 6) {
+          digits.forEach(function(box, i) { box.value = pasteData[i] || ""; });
+          digits.item(5).focus();
+          e.preventDefault();
+        }
+      });
+    });
+  })();
+
+  function togglePasswordVisibility() {
+    let p = document.getElementById("loginPass");
+    p.type = (p.type === "password") ? "text" : "password";
+  }
+
+  function showLoginAlert(msg, type) {
+    let box = document.getElementById("loginAlertBox");
+    box.className = "login-alert " + type;
+    box.innerText = msg;
+    box.style.display = "block";
+    if (type === "error") {
+      let card = document.getElementById("loginCardBox");
+      card.classList.remove("shake-box");
+      void card.offsetWidth;
+      card.classList.add("shake-box");
+    }
+  }
+
+  function handleStep1Login() {
+    let uVal = document.getElementById("loginUser").value.trim();
+    let pVal = document.getElementById("loginPass").value.trim();
+
+    if (!uVal || !pVal) {
+      showLoginAlert("❌ ইউজারনেম এবং পাসওয়ার্ড দিন!", "error");
+      return;
+    }
+
+    if (document.getElementById("rememberUser").checked) {
+      localStorage.setItem("geo_saved_user", uVal);
+    }
+
+    activeUserInput = uVal;
+    activePassInput = pVal;
+    sendDynamicOtpRequest(uVal, pVal);
+  }
+
+  function sendDynamicOtpRequest(u, p) {
+    let btn = document.getElementById("btnSignIn");
+    btn.innerText = "⏳ Checking & Sending OTP...";
+    btn.disabled = true;
+
+    let apiBase = getApiUrl();
+    if (!apiBase || apiBase.indexOf("http") !== 0) {
+      btn.innerText = "Sign In & Send OTP →";
+      btn.disabled = false;
+      showLoginAlert("❌ কোডে SCRIPT_API_URL বসানো হয়নি!", "error");
+      return;
+    }
+
+    let url = apiBase + "?action=sendLoginOtp&user=" + encodeURIComponent(u) + "&pass=" + encodeURIComponent(p);
+    fetch(url, { redirect: "follow" })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        btn.innerText = "Sign In & Send OTP →";
+        btn.disabled = false;
+        if (res.status === "success") {
+          activeUserEmail = res.email;
+          document.getElementById("stepCredentials").style.display = "none";
+          document.getElementById("stepOtpVerify").style.display = "block";
+          document.getElementById("maskedEmailDisplay").innerText = res.maskedEmail || res.email;
+          showLoginAlert("✅ " + res.message, "success");
+          document.querySelectorAll(".otp-digit").item(0).focus();
+        } else {
+          showLoginAlert(res.message, "error");
+        }
+      })
+      .catch(function(err) {
+        btn.innerText = "Sign In & Send OTP →";
+        btn.disabled = false;
+        showLoginAlert("Server Error: " + err.message, "error");
+      });
+  }
+
+  function resendOtpCode() {
+    if (activeUserInput && activePassInput) {
+      sendDynamicOtpRequest(activeUserInput, activePassInput);
+    }
+  }
+
+  function backToStep1() {
+    document.getElementById("stepOtpVerify").style.display = "none";
+    document.getElementById("stepCredentials").style.display = "block";
+    document.getElementById("loginAlertBox").style.display = "none";
+  }
+
+  function handleStep2VerifyOtp() {
+    let digits = document.querySelectorAll(".otp-digit");
+    let code = "";
+    digits.forEach(function(d) { code += d.value; });
+
+    if (code.length < 6) {
+      showLoginAlert("দয়া করে ৬ সংখ্যার সম্পূর্ণ OTP কোডটি দিন।", "error");
+      return;
+    }
+
+    let btn = document.getElementById("btnVerifyOtp");
+    btn.innerText = "⏳ Verifying...";
+    btn.disabled = true;
+
+    let url = getApiUrl() + "?action=verifyLoginOtp&email=" + encodeURIComponent(activeUserEmail) + "&otp=" + encodeURIComponent(code);
+    fetch(url, { redirect: "follow" })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        btn.innerText = "Verify & Enter Portal ✅";
+        btn.disabled = false;
+        if (res.status === "success") {
+          document.getElementById("modernLoginOverlay").style.display = "none";
+          if (typeof loadDashboardData === "function") loadDashboardData();
+        } else {
+          showLoginAlert(res.message, "error");
+        }
+      })
+      .catch(function(err) {
+        btn.innerText = "Verify & Enter Portal ✅";
+        btn.disabled = false;
+        showLoginAlert("Verification Error: " + err.message, "error");
+      });
+  }
 </script>
 </body>
 </html>
