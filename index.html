@@ -1246,6 +1246,34 @@ function loadRoutePlanData() {
         showLoginAlert("Verification Error: " + err.message, "error");
       });
   }
+  <script>
+  function logoutModernPortal() {
+    var overlay = document.getElementById("modernLoginOverlay");
+    if (overlay) overlay.style.display = "flex";
+
+    var step1 = document.getElementById("stepCredentials");
+    var step2 = document.getElementById("stepOtpVerify");
+    if (step1) step1.style.display = "block";
+    if (step2) step2.style.display = "none";
+
+    var alertBox = document.getElementById("loginAlertBox");
+    if (alertBox) alertBox.style.display = "none";
+
+    var passBox = document.getElementById("loginPass");
+    if (passBox) passBox.value = "";
+
+    var otpBoxes = document.querySelectorAll(".otp-digit");
+    otpBoxes.forEach(function(box) { box.value = ""; });
+
+    activeUserEmail = "";
+  }
+
+  // হেডারের বাটনে যে নামেই ফাংশন কল করা থাকুক না কেন, সবগুলোই কাজ করবে
+  window.forceAutoLogout = logoutModernPortal;
+  window.handleGeoLogout = logoutModernPortal;
+  window.logout = logoutModernPortal;
+  window.logoutPortal = logoutModernPortal;
+</script>
 </script>
 </body>
 </html>
