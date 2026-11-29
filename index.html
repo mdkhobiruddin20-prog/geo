@@ -795,6 +795,73 @@ function loadRoutePlanData() {
         setTodayDate();
         loadData();
     };
+        function downloadRouteExcel() {
+        let btn = document.getElementById('btnDownloadRouteExcel');
+        let fromD = document.getElementById('routeFromDate') ? document.getElementById('routeFromDate').value : "";
+        let toD = document.getElementById('routeToDate') ? document.getElementById('routeToDate').value : "";
+        let selectedDso = document.getElementById('routeDsoFilter') ? document.getElementById('routeDsoFilter').value : "ALL";
+
+        let filtered = (routePlanAgents || []).filter(function(a) {
+            return (selectedDso === "ALL") || (a.raWallet === selectedDso);
+        });
+
+        if (filtered.length === 0) {
+            alert("ডাউনলোড করার মতো কোনো ডেটা পাওয়া যায়নি! আগে Refresh Route বাটনে ক্লিক করুন।");
+            return;
+        }
+
+        let oldText = btn.innerHTML;
+        btn.innerHTML = "⏳ Downloading...";
+        btn.disabled = true;
+
+        try {
+            let dateRangeText = fromD + " to " + toD;
+            let excelRows = filtered.map(function(a) {
+                return {
+                    "DSO Wallet (RA)": a.raWallet || "",
+                    "Agent Wallet": a.agentWallet || "",
+                    "Agent Shop Name": a.shopName || "",
+                    "Agent Name": a.agentName || "",
+                    "Shop Address": a.address || "",
+                    "Union": a.union || "",
+                    "Thana": a.thana || "",
+                    "Date Range": dateRangeText,
+                    "DSO Visit & Stay Status": a.visitStatus || ""
+                };
+            });
+
+            if (typeof XLSX !== "undefined") {
+                let ws = XLSX.utils.json_to_sheet(excelRows);
+                let wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Route_Visit_Report");
+                XLSX.writeFile(wb, "Route_Visit_Report_" + fromD + "_to_" + toD + ".xlsx");
+            } else {
+                let headers = Object.keys(excelRows.slice(0, 1).pop());
+                let csvLines = [headers.join(",")];
+                excelRows.forEach(function(row) {
+                    let line = headers.map(function(h) {
+                        let val = String(row[h]).replace(/"/g, '""');
+                        return '"' + val + '"';
+                    }).join(",");
+                    csvLines.push(line);
+                });
+                let csvContent = "\uFEFF" + csvLines.join("\n");
+                let blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+                let link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = "Route_Visit_Report_" + fromD + "_to_" + toD + ".csv";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        } catch (err) {
+            alert("Download Error: " + err.message);
+        } finally {
+            btn.innerHTML = oldText;
+            btn.disabled = false;
+        }
+    }
+
 </script>
 </body>
 </html>
