@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JAMAL AND COMPANY | Geo Portal</title>
-        <link rel="stylesheet" href="https://cloudflare.com" />
-        <link rel="stylesheet" href="https://unpkg.com" />
-        <script src="https://cloudflare.com"></script>
-        <script src="https://unpkg.com"></script>
+    <link rel="stylesheet" href="https://cloudflare.com" />
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <script src="https://cloudflare.com"></script>
+    <script src="https://unpkg.com"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
             body { background-color: #eef2f6; color: #1e293b; padding: 0; margin: 0; width: 100%; }
@@ -618,7 +618,7 @@
             return (selectedDso === "ALL") || (a.raWallet === selectedDso);
         });
 
-        let visitedCount = filtered.filter(function(a) { return a.visitStatus.indexOf("Visited") !== -1; }).length;
+        let visitedCount = filtered.filter(function(a) { return a.visitStatus.indexOf("✅ Visited") !== -1; }).length;
         document.getElementById('routeAgentCount').innerText = 
             "Total: " + filtered.length + " | ✅ Visited: " + visitedCount + " | ⏳ Pending: " + (filtered.length - visitedCount);
 
@@ -627,11 +627,11 @@
             return;
         }
 
-        // ১. প্রথমেই নিচের এজেন্ট লিস্ট টেবিল রেন্ডার করা (যাতে ম্যাপের জন্য লিস্ট আটকে না থাকে)
         let rowsHtml = new Array();
         filtered.forEach(function(ag) {
-            let statusColor = ag.visitStatus.indexOf("Visited") !== -1 ? "#166534" : "#92400e";
-            rowsHtml.push(`<tr style="cursor:pointer;" onclick="zoomToRouteAgent(${ag.lat}, ${ag.lng}, '${ag.shopName}', '${ag.agentWallet}')">
+            let statusColor = ag.visitStatus.indexOf("✅ Visited") !== -1 ? "#166534" : "#92400e";
+            let safeShop = String(ag.shopName).replace(/'/g, "");
+            rowsHtml.push(`<tr style="cursor:pointer;" onclick="zoomToRouteAgent(${ag.lat}, ${ag.lng}, '${safeShop}', '${ag.agentWallet}')">
                 <td><strong>${ag.raWallet}</strong></td>
                 <td>${ag.agentWallet}</td>
                 <td><strong>${ag.shopName}</strong></td>
@@ -640,20 +640,18 @@
                 <td>${ag.union}, ${ag.thana}</td>
                 <td>
                     <span style="font-weight:700; color:${statusColor};">${ag.visitStatus}</span>
-                    <button onclick="event.stopPropagation(); startPinSet('${ag.agentWallet}', '${ag.shopName}')" style="margin-left:8px; padding:2px 7px; font-size:10px; background:#2563eb;">📍 Set Pin</button>
+                    <button onclick="event.stopPropagation(); startPinSet('${ag.agentWallet}', '${safeShop}')" style="margin-left:8px; padding:2px 7px; font-size:10px; background:#2563eb;">📍 Set Pin</button>
                 </td>
             </tr>`);
         });
         tbody.innerHTML = rowsHtml.join("");
 
-        // ২. যদি Leaflet (L) লোড না হয়ে থাকে তবে ব্যাকআপ ম্যাপ দেখানো (কোনো এরর ছাড়াই)
         if (typeof L === "undefined") {
             let firstAg = filtered;
-            focusMap('routeMap', firstAg.lat, firstAg.lng);
+            focusMap('routeMap', firstAg.lat || 23.6458, firstAg.lng || 90.5985);
             return;
         }
 
-        // ৩. Leaflet ম্যাপে লাল এজেন্ট পিন ও নীল রুট লাইন আঁকা
         if (!routeMapInstance) {
             routeMapInstance = L.map('routeMap').setView(new Array(23.6458, 90.5985), 13);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -691,11 +689,14 @@
             });
         }
 
-        setTimeout(function() { routeMapInstance.invalidateSize(); }, 200);
         routeMapLayers.clearLayers();
-
         let bounds = new Array();
+
         filtered.forEach(function(ag) {
+            // বাংলাদেশের সীমানার বাইরের (0,0) ভুল কো-অর্ডিনেট ফিল্টার করা
+            let validLat = (ag.lat && ag.lat > 20 && ag.lat < 27) ? ag.lat : 23.6458;
+            let validLng = (ag.lng && ag.lng > 88 && ag.lng < 93) ? ag.lng : 90.5985;
+
             let shopIcon = L.divIcon({
                 className: 'custom-agent-pin',
                 html: `<div style="text-align:center;">
@@ -706,10 +707,10 @@
                 iconAnchor: new Array(47, 13)
             });
 
-            let marker = L.marker(new Array(ag.lat, ag.lng), { icon: shopIcon })
+            let marker = L.marker(new Array(validLat, validLng), { icon: shopIcon })
                 .bindPopup(`<b>🏪 ${ag.shopName}</b><br>Agent Wallet: <b>${ag.agentWallet}</b><br>DSO (RA): ${ag.raWallet}<br>📍 ${ag.address}<br>Status: <b>${ag.visitStatus}</b>`);
             routeMapLayers.addLayer(marker);
-            bounds.push(new Array(ag.lat, ag.lng));
+            bounds.push(new Array(validLat, validLng));
         });
 
         if (selectedDso !== "ALL" && routeDsoPaths[selectedDso] && routeDsoPaths[selectedDso].length > 1) {
@@ -721,10 +722,17 @@
             routeMapLayers.addLayer(plannedPath);
         }
 
-        if (bounds.length > 0) {
-            routeMapInstance.fitBounds(bounds, { padding: new Array(40, 40), maxZoom: 15 });
-        }
+        // ম্যাপ পুরো প্রস্থে রিসাইজ করে সোনারগাঁও/এজেন্ট পয়েন্টে জুম করা
+        setTimeout(function() {
+            routeMapInstance.invalidateSize(true);
+            if (bounds.length > 0) {
+                routeMapInstance.fitBounds(bounds, { padding: new Array(40, 40), maxZoom: 15 });
+            } else {
+                routeMapInstance.setView(new Array(23.6458, 90.5985), 13);
+            }
+        }, 400);
     }
+
 
 
     function zoomToRouteAgent(lat, lng, shopName, wallet) {
