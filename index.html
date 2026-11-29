@@ -301,6 +301,24 @@
 <script>
   // এখানে আপনার অনুমোদিত ইউজারদের লিস্ট ও তাদের আসল Gmail দিন
 <script>
+  // এখানে আপনার Google Apps Script-এর Web App URL-টি বসান (যদি নিচে SCRIPT_API_URL না থাকে)
+  const BACKUP_API_URL = "এখানে_আপনার_GOOGLE_APPS_SCRIPT_WEB_APP_URL_বসান";
+
+  function getApiUrl() {
+    if (typeof SCRIPT_API_URL !== "undefined" && SCRIPT_API_URL) {
+      return SCRIPT_API_URL;
+    }
+    return BACKUP_API_URL;
+  }
+
+  // পুরনো forceAutoLogout ফাংশনের এরর বন্ধ করার জন্য
+  window.forceAutoLogout = function() {
+    var overlay = document.getElementById("modernLoginOverlay");
+    if (overlay) overlay.style.display = "flex";
+    var passBox = document.getElementById("loginPass");
+    if (passBox) passBox.value = "";
+  };
+
   let activeUserEmail = "";
   let activeUserInput = "";
   let activePassInput = "";
@@ -377,7 +395,15 @@
     btn.innerText = "⏳ Checking & Sending OTP...";
     btn.disabled = true;
 
-    let url = SCRIPT_API_URL + "?action=sendLoginOtp&user=" + encodeURIComponent(u) + "&pass=" + encodeURIComponent(p);
+    let apiBase = getApiUrl();
+    if (!apiBase || apiBase.indexOf("http") !== 0) {
+      btn.innerText = "Sign In & Send OTP →";
+      btn.disabled = false;
+      showLoginAlert("❌ কোডে SCRIPT_API_URL বসানো হয়নি!", "error");
+      return;
+    }
+
+    let url = apiBase + "?action=sendLoginOtp&user=" + encodeURIComponent(u) + "&pass=" + encodeURIComponent(p);
     fetch(url, { redirect: "follow" })
       .then(function(r) { return r.json(); })
       .then(function(res) {
@@ -427,7 +453,7 @@
     btn.innerText = "⏳ Verifying...";
     btn.disabled = true;
 
-    let url = SCRIPT_API_URL + "?action=verifyLoginOtp&email=" + encodeURIComponent(activeUserEmail) + "&otp=" + encodeURIComponent(code);
+    let url = getApiUrl() + "?action=verifyLoginOtp&email=" + encodeURIComponent(activeUserEmail) + "&otp=" + encodeURIComponent(code);
     fetch(url, { redirect: "follow" })
       .then(function(r) { return r.json(); })
       .then(function(res) {
@@ -447,8 +473,6 @@
       });
   }
 </script>
-
-
 
 <!-- Header -->
 <div class="header">
@@ -660,14 +684,19 @@
         }
     }
 
-    function forceAutoLogout() {
-        sessionStorage.removeItem("geo_portal_logged_in");
-        sessionStorage.removeItem("geo_portal_login_time");
-        document.getElementById("geoUser").value = "";
-        document.getElementById("geoPass").value = "";
-        document.getElementById("geoErrorMsg").style.display = "none";
-        document.getElementById("geoLoginOverlay").style.display = "flex";
-    }
+function forceAutoLogout() {
+    var overlay = document.getElementById("modernLoginOverlay");
+    if (overlay) overlay.style.display = "flex";
+    
+    var passBox = document.getElementById("loginPass");
+    if (passBox) passBox.value = "";
+    
+    var step1 = document.getElementById("stepCredentials");
+    var step2 = document.getElementById("stepOtpVerify");
+    if (step1) step1.style.display = "block";
+    if (step2) step2.style.display = "none";
+}
+
 
     function handleGeoLogin() {
         let u = document.getElementById("geoUser").value.trim();
